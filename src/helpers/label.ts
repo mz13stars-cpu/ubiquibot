@@ -8,19 +8,29 @@ const COLORS = { default: "ededed", price: "1f883d" };
 
 export async function listLabelsForRepo(context: Context): Promise<Label[]> {
   const payload = context.event.payload as GitHubPayload;
+  const labels: Label[] = [];
+  let page = 1;
 
-  const res = await context.event.octokit.rest.issues.listLabelsForRepo({
-    owner: payload.repository.owner.login,
-    repo: payload.repository.name,
-    per_page: 100,
-    page: 1,
-  });
+  while (true) {
+    const res = await context.event.octokit.rest.issues.listLabelsForRepo({
+      owner: payload.repository.owner.login,
+      repo: payload.repository.name,
+      per_page: 100,
+      page,
+    });
 
-  if (res.status === 200) {
-    return res.data;
+    if (res.status !== 200) {
+      throw context.logger.fatal("Failed to fetch lists of labels", { status: res.status });
+    }
+
+    labels.push(...res.data);
+
+    if (res.data.length < 100) {
+      return labels;
+    }
+
+    page += 1;
   }
-
-  throw context.logger.fatal("Failed to fetch lists of labels", { status: res.status });
 }
 
 export async function createLabel(
